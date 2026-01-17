@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hospital Smart Tracking</title>
+    <style>
+        :root {
+            --primary: #007bff;
+            --bg: #f4f6f9;
+            --card-bg: #ffffff;
+            --text: #333;
+        }
+
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--bg); color: var(--text); padding: 20px; max-width: 1000px; margin: 0 auto; }
+        
+        h1, h2 { color: #2c3e50; }
+        
+        /* --- LAYOUT --- */
+        .container { display: grid; grid-template-columns: 1fr; gap: 20px; }
+        @media(min-width: 768px) { .container { grid-template-columns: 1fr 2fr; } }
+
+        /* --- FORMS (Data Entry) --- */
+        .control-panel { background: var(--card-bg); padding: 20px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); height: fit-content; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; font-size: 0.9em; }
+        input, select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box; }
+        button { width: 100%; padding: 12px; background-color: var(--primary); color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 1em; transition: background 0.3s; }
+        button:hover { background-color: #0056b3; }
+
+        /* --- DASHBOARD (Tracking) --- */
+        .grid-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 15px; }
+        .equipment-card { 
+            background: var(--card-bg); 
+            border-left: 5px solid var(--primary); 
+            border-radius: 8px; 
+            padding: 15px; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05); 
+            transition: transform 0.2s;
+        }
+        .equipment-card:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        
+        .card-header { font-weight: bold; font-size: 1.1em; margin-bottom: 10px; display: flex; justify-content: space-between; }
+        .info-row { font-size: 0.9em; margin-bottom: 5px; color: #555; }
+        .status-badge { padding: 2px 8px; border-radius: 12px; font-size: 0.8em; color: white; }
+        
+        /* Status Colors */
+        .status-Active { background-color: #28a745; border-color: #28a745; }
+        .status-Maintenance { background-color: #ffc107; color: #333; border-color: #ffc107; }
+        .status-Inactive { background-color: #dc3545; border-color: #dc3545; }
+
+        .timestamp { font-size: 0.75em; color: #999; margin-top: 10px; text-align: right; }
+    </style>
+</head>
+<body>
+
+    <h1>🏥 Hospital Equipment Manager</h1>
+
+    <div class="container">
+        <div class="control-panel">
+            <h2>📝 Add / Update</h2>
+            <div class="form-group">
+                <label>Equipment Name (ID)</label>
+                <input type="text" id="inputName" placeholder="e.g. Ventilator_A">
+            </div>
+            <div class="form-group">
+                <label>Current Zone</label>
+                <select id="inputZone">
+                    <option value="Zone 1">Zone 1</option>
+                    <option value="Zone 2">Zone 2</option>
+                    <option value="Zone 3">Zone 3</option>
+                    <option value="Zone 4">Zone 4</option>
+                    <option value="Storage">Storage</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Status</label>
+                <select id="inputStatus">
+                    <option value="Active">Active</option>
+                    <option value="Maintenance">Maintenance</option>
+                    <option value="Inactive">Inactive</option>
+                </select>
+            </div>
+            <button id="btnUpdate">Update Database</button>
+            <p id="msg" style="text-align: center; font-size: 0.8em; margin-top: 10px;"></p>
+        </div>
+
+        <div>
+            <h2>📡 Live Tracking</h2>
+            <div id="loading">Connecting to Realtime Database...</div>
+            <div id="equipment-list" class="grid-list"></div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        // CONFIGURATION
+        const firebaseConfig = {
+            apiKey: "AIzaSyAHDwSLeM2yyNHIyY7bBchTvYeqSoSIRhM",
+            databaseURL: "https://solutio-8e1cf-default-rtdb.firebaseio.com",
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const equipmentRef = ref(db, '/hospital/equipments');
+
+        // --- 1. WRITE DATA (Handle Form Submit) ---
+        document.getElementById('btnUpdate').addEventListener('click', () => {
+            const name = document.getElementById('inputName').value.trim();
+            const zone = document.getElementById('inputZone').value;
+            const status = document.getElementById('inputStatus').value;
+            const msgEl = document.getElementById('msg');
+
+            if(!name) {
+                alert("Please enter an Equipment Name");
+                return;
+            }
+
+            // Reference to this specific item
+            const itemRef = ref(db, '/hospital/equipments/' + name);
+
+            set(itemRef, {
+                location: zone,
+                status: status,
+                // We use Date.now() for web updates, Arduino uses millis(). 
+                // This tag lets us distinguish sources visually if needed.
+                last_scanned: Date.now(), 
+                source: "Web_Entry" 
+            })
+            .then(() => {
+                msgEl.innerText = "✅ Saved successfully!";
+                msgEl.style.color = "green";
+                setTimeout(() => msgEl.innerText = "", 3000);
+            })
+            .catch((error) => {
+                msgEl.innerText = "❌ Error: " + error.message;
+                msgEl.style.color = "red";
+            });
+        });
+
+        // --- 2. READ DATA (Realtime Listener) ---
+        onValue(equipmentRef, (snapshot) => {
+            document.getElementById('loading').style.display = 'none';
+            const listElement = document.getElementById('equipment-list');
+            listElement.innerHTML = ''; 
+
+            const data = snapshot.val();
+
+            if (data) {
+                Object.keys(data).forEach((key) => {
+                    const item = data[key];
+                    
+                    // Determine Status Color
+                    let statusClass = 'status-Active'; 
+                    if(item.status === 'Maintenance') statusClass = 'status-Maintenance';
+                    if(item.status === 'Inactive') statusClass = 'status-Inactive';
+
+                    // Format Time
+                    // Note: Your Arduino sends 'millis()' (time since boot), 
+                    // while Web sends 'Date.now()' (real calendar time).
+                    let timeDisplay = "Just now";
+                    if(item.last_scanned > 1000000000000) {
+                        // It's a real web timestamp
+                        timeDisplay = new Date(item.last_scanned).toLocaleTimeString();
+                    } else {
+                        // It's Arduino millis - we can't convert to date easily without a reference,
+                        // so we just label it as a sensor update.
+                        timeDisplay = "Updated via Sensor";
+                    }
+
+                    const html = `
+                        <div class="equipment-card" style="border-left-color: ${getStatusColor(item.status)}">
+                            <div class="card-header">
+                                <span>${key}</span>
+                                <span class="status-badge ${statusClass}">${item.status || 'Unknown'}</span>
+                            </div>
+                            <div class="info-row">📍 <strong>Location:</strong> ${item.location || 'Unknown'}</div>
+                            <div class="timestamp">🕒 ${timeDisplay}</div>
+                        </div>
+                    `;
+                    listElement.innerHTML += html;
+                });
+            } else {
+                listElement.innerHTML = '<p>No equipment found in database.</p>';
+            }
+        });
+
+        function getStatusColor(status) {
+            if(status === 'Active') return '#28a745';
+            if(status === 'Maintenance') return '#ffc107';
+            if(status === 'Inactive') return '#dc3545';
+            return '#007bff';
+        }
+    </script>
+
+</body>
+</html>
