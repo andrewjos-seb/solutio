@@ -3,197 +3,438 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hospital Smart Tracking</title>
+    <title>solutio | Equipment Manager</title>
     <style>
-        :root {
-            --primary: #007bff;
-            --bg: #f4f6f9;
-            --card-bg: #ffffff;
-            --text: #333;
+        :root { 
+            --primary: #007bff; --primary-dark: #0056b3; --secondary: #6c757d;
+            --bg: #f8f9fa; --card-bg: #ffffff; --text: #343a40; --text-light: #f8f9fa;
+            --success: #28a745; --warning: #ffc107; --danger: #dc3545;
+            --sidebar-bg: #343a40; --sidebar-width: 250px;
         }
-
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--bg); color: var(--text); padding: 20px; max-width: 1000px; margin: 0 auto; }
+        body { 
+            font-family: 'Segoe UI', sans-serif; background-color: var(--bg); color: var(--text); 
+            margin: 0; padding-left: var(--sidebar-width); display: flex;
+        }
         
-        h1, h2 { color: #2c3e50; }
+        /* --- LAYOUT & NAVIGATION --- */
+        .sidebar {
+            position: fixed; top: 0; left: 0; width: var(--sidebar-width); height: 100vh;
+            background: var(--sidebar-bg); color: var(--text-light); padding-top: 20px;
+            display: flex; flex-direction: column; box-shadow: 2px 0 5px rgba(0,0,0,0.1);
+        }
+        .sidebar-header { text-align: center; margin-bottom: 30px; padding: 0 20px; }
+        .sidebar-header h1 { font-size: 1.8em; margin: 0; }
+        .sidebar-nav a {
+            display: block; padding: 15px 25px; color: var(--text-light); text-decoration: none;
+            font-size: 1.1em; transition: background 0.2s; border-left: 3px solid transparent;
+        }
+        .sidebar-nav a:hover { background: #495057; }
+        .sidebar-nav a.active { background: var(--primary); border-left-color: var(--primary-dark); }
+
+        .main-content { flex-grow: 1; padding: 30px; }
+        .view { display: none; } /* Hide all views by default */
+        .view.active { display: block; animation: fadeIn 0.5s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid #dee2e6; padding-bottom: 15px;}
         
-        /* --- LAYOUT --- */
-        .container { display: grid; grid-template-columns: 1fr; gap: 20px; }
-        @media(min-width: 768px) { .container { grid-template-columns: 1fr 2fr; } }
-
-        /* --- FORMS (Data Entry) --- */
-        .control-panel { background: var(--card-bg); padding: 20px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); height: fit-content; }
-        .form-group { margin-bottom: 15px; }
-        label { display: block; margin-bottom: 5px; font-weight: bold; font-size: 0.9em; }
-        input, select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box; }
-        button { width: 100%; padding: 12px; background-color: var(--primary); color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 1em; transition: background 0.3s; }
-        button:hover { background-color: #0056b3; }
-
-        /* --- DASHBOARD (Tracking) --- */
-        .grid-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 15px; }
+        /* --- DASHBOARD & CARDS --- */
+        .grid-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 25px; }
         .equipment-card { 
-            background: var(--card-bg); 
-            border-left: 5px solid var(--primary); 
-            border-radius: 8px; 
-            padding: 15px; 
-            box-shadow: 0 2px 4px rgba(0,0,0,0.05); 
-            transition: transform 0.2s;
+            background: var(--card-bg); border-radius: 8px; padding: 20px; 
+            box-shadow: 0 2px 10px rgba(0,0,0,0.07); cursor: pointer; 
+            transition: transform 0.2s, box-shadow 0.2s; border-left: 5px solid var(--primary);
         }
-        .equipment-card:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
-        
-        .card-header { font-weight: bold; font-size: 1.1em; margin-bottom: 10px; display: flex; justify-content: space-between; }
-        .info-row { font-size: 0.9em; margin-bottom: 5px; color: #555; }
-        .status-badge { padding: 2px 8px; border-radius: 12px; font-size: 0.8em; color: white; }
-        
-        /* Status Colors */
-        .status-Active { background-color: #28a745; border-color: #28a745; }
-        .status-Maintenance { background-color: #ffc107; color: #333; border-color: #ffc107; }
-        .status-Inactive { background-color: #dc3545; border-color: #dc3545; }
+        .equipment-card:hover { transform: translateY(-5px); box-shadow: 0 6px 20px rgba(0,0,0,0.1); }
+        .status-badge { padding: 5px 12px; border-radius: 20px; font-size: 0.8em; color: white; float: right; font-weight: 600; }
 
-        .timestamp { font-size: 0.75em; color: #999; margin-top: 10px; text-align: right; }
+        /* --- FORMS & TABLES --- */
+        .form-container, .table-container { background: var(--card-bg); padding: 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); }
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: 600; }
+        .form-group input, .form-group select {
+            width: 100%; padding: 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 1em;
+        }
+        .btn {
+            padding: 12px 25px; font-size: 1em; font-weight: 600; border-radius: 5px;
+            border: none; cursor: pointer; transition: background 0.2s;
+        }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-dark); }
+        .note { background: #e9ecef; padding: 15px; border-radius: 5px; margin-top: 20px; font-size: 0.9em; }
+
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 15px; text-align: left; border-bottom: 1px solid #dee2e6; }
+        th { background: #e9ecef; }
+        td .badge-danger { background: var(--danger); color: white; padding: 5px 10px; border-radius: 5px; }
+
+        /* --- 3D MODAL & OTHERS --- */
+        #visualizer-modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9); z-index: 1000; flex-direction: column;
+        }
+        #canvas-container { flex-grow: 1; width: 100%; position: relative; }
+        #modal-header { padding: 20px; background: #222; color: white; display: flex; justify-content: space-between; align-items: center; z-index: 1001; }
+        #close-btn { background: var(--danger); color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        .legend { position: absolute; bottom: 20px; left: 20px; background: rgba(255,255,255,0.9); padding: 15px; border-radius: 8px; pointer-events: none; }
+        .legend-item { display: flex; align-items: center; margin-bottom: 5px; font-size: 0.9em; }
+        .color-box { width: 15px; height: 15px; margin-right: 10px; border-radius: 3px; }
+        .loader { border: 4px solid #f3f3f3; border-top: 4px solid var(--primary); border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 20px auto; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     </style>
+    
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
 </head>
 <body>
 
-    <h1>🏥 Hospital Equipment Manager</h1>
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <h1>solutio</h1>
+            <p style="color: #adb5bd; font-size: 0.9em;">Asset Management</p>
+        </div>
+        <nav class="sidebar-nav">
+            <a href="#" class="nav-link active" data-view="dashboard">📊 Dashboard</a>
+            <a href="#" class="nav-link" data-view="add-equipment">➕ Add Equipment</a>
+            <a href="#" class="nav-link" data-view="security">🛡️ Security Alerts</a>
+        </nav>
+    </aside>
 
-    <div class="container">
-        <div class="control-panel">
-            <h2>📝 Add / Update</h2>
-            <div class="form-group">
-                <label>Equipment Name (ID)</label>
-                <input type="text" id="inputName" placeholder="e.g. Ventilator_A">
+    <main class="main-content">
+        <!-- VIEW: DASHBOARD -->
+        <div id="dashboard-view" class="view active">
+            <div class="header">
+                <h1>Equipment Dashboard</h1>
+                <div id="connection-status" style="color: var(--success);">● Live</div>
             </div>
-            <div class="form-group">
-                <label>Current Zone</label>
-                <select id="inputZone">
-                    <option value="Zone 1">Zone 1</option>
-                    <option value="Zone 2">Zone 2</option>
-                    <option value="Zone 3">Zone 3</option>
-                    <option value="Zone 4">Zone 4</option>
-                    <option value="Storage">Storage</option>
-                </select>
+            <p style="color: #666;">Click any card to view its 3D movement history.</p>
+            <div id="equipment-list" class="grid-list">
+                <div class="loader"></div>
             </div>
-            <div class="form-group">
-                <label>Status</label>
-                <select id="inputStatus">
-                    <option value="Active">Active</option>
-                    <option value="Maintenance">Maintenance</option>
-                    <option value="Inactive">Inactive</option>
-                </select>
-            </div>
-            <button id="btnUpdate">Update Database</button>
-            <p id="msg" style="text-align: center; font-size: 0.8em; margin-top: 10px;"></p>
         </div>
 
-        <div>
-            <h2>📡 Live Tracking</h2>
-            <div id="loading">Connecting to Realtime Database...</div>
-            <div id="equipment-list" class="grid-list"></div>
+        <!-- VIEW: ADD EQUIPMENT -->
+        <div id="add-equipment-view" class="view">
+            <div class="header"><h1>Register New Equipment</h1></div>
+            <div class="form-container">
+                <form id="add-equipment-form">
+                    <div class="form-group">
+                        <label for="eq-name">Equipment Name</label>
+                        <input type="text" id="eq-name" placeholder="e.g., Ventilator_B" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="eq-uid">RFID Tag UID</label>
+                        <input type="text" id="eq-uid" placeholder="Scan tag to get UID (e.g., 23:AB:AE:27)" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="eq-status">Initial Status</label>
+                        <select id="eq-status">
+                            <option>Active</option>
+                            <option>Maintenance</option>
+                            <option>Inactive</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="eq-location">Initial Location</label>
+                        <select id="eq-location">
+                            <option>Zone 1</option>
+                            <option>Zone 2</option>
+                            <option>Zone 3</option>
+                            <option>Zone 4</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Add Equipment</button>
+                </form>
+                <div class="note">
+                    <strong>Important:</strong> After adding, you must manually update the Arduino sketch (`solutio.ino`) with the new RFID UID to enable tracking for this item.
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW: SECURITY ALERTS -->
+        <div id="security-view" class="view">
+            <div class="header"><h1>Unauthorized Access Alerts</h1></div>
+            <div class="table-container">
+                <table id="alerts-table">
+                    <thead><tr><th>Timestamp</th><th>Unauthorized UID</th><th>Attempted Location</th></tr></thead>
+                    <tbody id="alerts-tbody">
+                        <!-- Alerts will be populated here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+    
+    <div id="visualizer-modal">
+        <div id="modal-header">
+            <h2 id="modal-title" style="margin:0;">Movement History</h2>
+            <button id="close-btn">Close View</button>
+        </div>
+        <div id="canvas-container">
+            <div class="legend">
+                <div class="legend-item"><div class="color-box" style="background:#4287f5;"></div>Current Position</div>
+                <div class="legend-item"><div class="color-box" style="background:#ffcc00;"></div>Path History</div>
+                <div class="legend-item"><div class="color-box" style="background:#444;"></div>Zones (1-4)</div>
+            </div>
         </div>
     </div>
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-        import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+        import { getDatabase, ref, onValue, get, set } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
-        // CONFIGURATION
+        // --- FIREBASE CONFIG ---
         const firebaseConfig = {
             apiKey: "AIzaSyAHDwSLeM2yyNHIyY7bBchTvYeqSoSIRhM",
             databaseURL: "https://solutio-8e1cf-default-rtdb.firebaseio.com",
         };
-
         const app = initializeApp(firebaseConfig);
         const db = getDatabase(app);
+
+        // --- GLOBAL VARIABLES ---
+        let scene, camera, renderer, labelRenderer, controls;
+        let animationId;
+        const zoneCoords = {
+            "Zone 1": { x: -20, z: -20, color: 0xFF5733 }, "Zone 2": { x: 20, z: -20,  color: 0x33FF57 },
+            "Zone 3": { x: -20, z: 20,  color: 0x3357FF }, "Zone 4": { x: 20, z: 20,   color: 0xF333FF }
+        };
+
+        // --- 1. LIVE DASHBOARD LOGIC ---
+        const listEl = document.getElementById('equipment-list');
         const equipmentRef = ref(db, '/hospital/equipments');
 
-        // --- 1. WRITE DATA (Handle Form Submit) ---
-        document.getElementById('btnUpdate').addEventListener('click', () => {
-            const name = document.getElementById('inputName').value.trim();
-            const zone = document.getElementById('inputZone').value;
-            const status = document.getElementById('inputStatus').value;
-            const msgEl = document.getElementById('msg');
-
-            if(!name) {
-                alert("Please enter an Equipment Name");
+        onValue(equipmentRef, (snapshot) => {
+            listEl.innerHTML = '<div class="loader"></div>'; // Show loader initially
+            const data = snapshot.val();
+            if(!data) {
+                listEl.innerHTML = '<p>No equipment found.</p>';
                 return;
             }
-
-            // Reference to this specific item
-            const itemRef = ref(db, '/hospital/equipments/' + name);
-
-            set(itemRef, {
-                location: zone,
-                status: status,
-                // We use Date.now() for web updates, Arduino uses millis(). 
-                // This tag lets us distinguish sources visually if needed.
-                last_scanned: Date.now(), 
-                source: "Web_Entry" 
-            })
-            .then(() => {
-                msgEl.innerText = "✅ Saved successfully!";
-                msgEl.style.color = "green";
-                setTimeout(() => msgEl.innerText = "", 3000);
-            })
-            .catch((error) => {
-                msgEl.innerText = "❌ Error: " + error.message;
-                msgEl.style.color = "red";
+            listEl.innerHTML = '';
+            Object.keys(data).forEach(key => {
+                const item = data[key];
+                let color;
+                if (item.status === 'Active') color = 'var(--success)';
+                else if (item.status === 'Maintenance') color = 'var(--warning)';
+                else color = 'var(--danger)';
+                
+                const card = document.createElement('div');
+                card.className = 'equipment-card';
+                card.style.borderLeftColor = color;
+                card.innerHTML = `
+                    <h3 style="margin-top:0">${key} <span class="status-badge" style="background:${color}">${item.status}</span></h3>
+                    <p>📍 <strong>Current:</strong> ${item.location || 'N/A'}</p>
+                    <p style="font-size:0.8em; color:#888">Last Update: ${new Date().toLocaleTimeString()}</p>
+                    <div style="font-size:0.8em; color:var(--primary); margin-top:10px;">👉 Click to see 3D History</div>
+                `;
+                card.onclick = () => open3DView(key);
+                listEl.appendChild(card);
             });
         });
 
-        // --- 2. READ DATA (Realtime Listener) ---
-        onValue(equipmentRef, (snapshot) => {
-            document.getElementById('loading').style.display = 'none';
-            const listElement = document.getElementById('equipment-list');
-            listElement.innerHTML = ''; 
+        // --- 2. SECURITY ALERTS LOGIC ---
+        const alertsTbody = document.getElementById('alerts-tbody');
+        const alertsRef = ref(db, '/hospital/security_alerts');
 
+        onValue(alertsRef, (snapshot) => {
+            alertsTbody.innerHTML = '';
             const data = snapshot.val();
+            if(!data) {
+                alertsTbody.innerHTML = '<tr><td colspan="3">No security alerts.</td></tr>';
+                return;
+            }
+            // Sort alerts by timestamp, newest first
+            const sortedAlerts = Object.values(data).sort((a, b) => b.timestamp - a.timestamp);
+            
+            sortedAlerts.forEach(alert => {
+                const row = alertsTbody.insertRow(0); // Insert at the top
+                row.innerHTML = `
+                    <td>${new Date(alert.timestamp).toLocaleString()}</td>
+                    <td><span class="badge-danger">${alert.unregistered_uid}</span></td>
+                    <td>${alert.attempted_location}</td>
+                `;
+            });
+        });
 
-            if (data) {
-                Object.keys(data).forEach((key) => {
-                    const item = data[key];
-                    
-                    // Determine Status Color
-                    let statusClass = 'status-Active'; 
-                    if(item.status === 'Maintenance') statusClass = 'status-Maintenance';
-                    if(item.status === 'Inactive') statusClass = 'status-Inactive';
+        // --- 3. ADD EQUIPMENT LOGIC ---
+        const addEquipmentForm = document.getElementById('add-equipment-form');
+        addEquipmentForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const eqName = document.getElementById('eq-name').value;
+            const eqStatus = document.getElementById('eq-status').value;
+            const eqLocation = document.getElementById('eq-location').value;
+            
+            if (!eqName) {
+                alert('Equipment Name is required!');
+                return;
+            }
 
-                    // Format Time
-                    // Note: Your Arduino sends 'millis()' (time since boot), 
-                    // while Web sends 'Date.now()' (real calendar time).
-                    let timeDisplay = "Just now";
-                    if(item.last_scanned > 1000000000000) {
-                        // It's a real web timestamp
-                        timeDisplay = new Date(item.last_scanned).toLocaleTimeString();
-                    } else {
-                        // It's Arduino millis - we can't convert to date easily without a reference,
-                        // so we just label it as a sensor update.
-                        timeDisplay = "Updated via Sensor";
-                    }
+            const newEquipmentRef = ref(db, '/hospital/equipments/' + eqName);
+            set(newEquipmentRef, {
+                status: eqStatus,
+                location: eqLocation,
+                last_scanned: Date.now()
+            }).then(() => {
+                alert(`'${eqName}' added successfully!`);
+                addEquipmentForm.reset();
+                // Switch back to dashboard view
+                switchView('dashboard');
+            }).catch((error) => {
+                console.error("Error adding equipment: ", error);
+                alert("Error adding equipment. Check console for details.");
+            });
+        });
 
-                    const html = `
-                        <div class="equipment-card" style="border-left-color: ${getStatusColor(item.status)}">
-                            <div class="card-header">
-                                <span>${key}</span>
-                                <span class="status-badge ${statusClass}">${item.status || 'Unknown'}</span>
-                            </div>
-                            <div class="info-row">📍 <strong>Location:</strong> ${item.location || 'Unknown'}</div>
-                            <div class="timestamp">🕒 ${timeDisplay}</div>
-                        </div>
-                    `;
-                    listElement.innerHTML += html;
-                });
-            } else {
-                listElement.innerHTML = '<p>No equipment found in database.</p>';
+
+        // --- 4. 3D VIEW LOGIC ---
+        async function open3DView(equipmentName) {
+            document.getElementById('modal-title').innerText = `Tracking: ${equipmentName}`;
+            document.getElementById('visualizer-modal').style.display = 'flex';
+            
+            const logsRef = ref(db, '/hospital/movement_logs');
+            const snapshot = await get(logsRef);
+            const rawLogs = snapshot.val() || {};
+            
+            const history = Object.values(rawLogs)
+                .filter(log => log.equipment === equipmentName)
+                .sort((a, b) => b.timestamp - a.timestamp);
+
+            initThreeJS(history);
+        }
+
+        function initThreeJS(historyData) {
+            const container = document.getElementById('canvas-container');
+            container.innerHTML = '';
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x1a1a1a);
+            scene.fog = new THREE.Fog(0x1a1a1a, 20, 100);
+
+            camera = new THREE.PerspectiveCamera(45, container.offsetWidth / container.offsetHeight, 0.1, 1000);
+            camera.position.set(0, 60, 60);
+            camera.lookAt(0, 0, 0);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(container.offsetWidth, container.offsetHeight);
+            container.appendChild(renderer.domElement);
+
+            labelRenderer = new CSS2DRenderer();
+            labelRenderer.setSize(container.offsetWidth, container.offsetHeight);
+            labelRenderer.domElement.style.position = 'absolute';
+            labelRenderer.domElement.style.top = '0px';
+            container.appendChild(labelRenderer.domElement);
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+            const dirLight = new THREE.DirectionalLight(0xffffff, 1);
+            dirLight.position.set(10, 20, 10);
+            scene.add(dirLight);
+
+            const gridHelper = new THREE.GridHelper(100, 20, 0x444444, 0x333333);
+            scene.add(gridHelper);
+
+            const boxGeo = new THREE.BoxGeometry(15, 1, 15);
+            Object.keys(zoneCoords).forEach(zoneName => {
+                const zData = zoneCoords[zoneName];
+                const material = new THREE.MeshLambertMaterial({ color: zData.color, transparent: true, opacity: 0.3 });
+                const zoneMesh = new THREE.Mesh(boxGeo, material);
+                zoneMesh.position.set(zData.x, 0.5, zData.z);
+                scene.add(zoneMesh);
+
+                const div = document.createElement('div');
+                div.className = 'label';
+                div.textContent = zoneName;
+                div.style.color = 'white';
+                div.style.fontWeight = 'bold';
+                const label = new CSS2DObject(div);
+                label.position.set(0, 10, 0);
+                zoneMesh.add(label);
+            });
+
+            if (historyData.length > 0) {
+                const points = historyData.map(log => zoneCoords[log.moved_to] ? new THREE.Vector3(zoneCoords[log.moved_to].x, 5, zoneCoords[log.moved_to].z) : null).filter(p => p);
+
+                if (points.length > 1) {
+                    const pathCurve = new THREE.CatmullRomCurve3(points);
+                    const tubeGeo = new THREE.TubeGeometry(pathCurve, points.length * 10, 0.5, 8, false);
+                    const tubeMat = new THREE.MeshBasicMaterial({ color: 0xffcc00 });
+                    scene.add(new THREE.Mesh(tubeGeo, tubeMat));
+                }
+
+                const lastCoords = zoneCoords[historyData[historyData.length - 1].moved_to];
+                if (lastCoords) {
+                    const sphereGeo = new THREE.SphereGeometry(3, 32, 32);
+                    const sphereMat = new THREE.MeshStandardMaterial({ color: 0x4287f5, emissive: 0x112244 });
+                    const marker = new THREE.Mesh(sphereGeo, sphereMat);
+                    marker.position.set(lastCoords.x, 5, lastCoords.z);
+                    marker.userData = { yStart: 5 };
+                    scene.userData.marker = marker;
+                    scene.add(marker);
+                }
+            }
+
+            controls = new OrbitControls(camera, labelRenderer.domElement);
+            controls.enableDamping = true;
+            animate();
+        }
+
+        function animate() {
+            animationId = requestAnimationFrame(animate);
+            controls.update();
+            if (scene.userData.marker) {
+                const marker = scene.userData.marker;
+                marker.position.y = marker.userData.yStart + Math.sin(Date.now() * 0.005) * 1.5;
+            }
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+
+        // --- 5. UI HANDLERS & NAVIGATION ---
+        function switchView(viewName) {
+            // Hide all views
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            // Deactivate all nav links
+            document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+            
+            // Show the selected view
+            document.getElementById(`${viewName}-view`).classList.add('active');
+            // Activate the selected nav link
+            document.querySelector(`.nav-link[data-view="${viewName}"]`).classList.add('active');
+        }
+
+        document.querySelectorAll('.nav-link').forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                switchView(e.target.dataset.view);
+            });
+        });
+        
+        document.getElementById('close-btn').addEventListener('click', () => {
+            document.getElementById('visualizer-modal').style.display = 'none';
+            cancelAnimationFrame(animationId);
+        });
+
+        window.addEventListener('resize', () => {
+            if(camera && renderer) {
+                const container = document.getElementById('canvas-container');
+                camera.aspect = container.offsetWidth / container.offsetHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(container.offsetWidth, container.offsetHeight);
+                labelRenderer.setSize(container.offsetWidth, container.offsetHeight);
             }
         });
 
-        function getStatusColor(status) {
-            if(status === 'Active') return '#28a745';
-            if(status === 'Maintenance') return '#ffc107';
-            if(status === 'Inactive') return '#dc3545';
-            return '#007bff';
-        }
+        // Initialize with the dashboard view
+        switchView('dashboard');
     </script>
-
 </body>
 </html>
